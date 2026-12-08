@@ -234,5 +234,6 @@ pub enum OtpCmd {
         uri: String,
     },
     /// Print the pass-otp version this implements
+    #[command(long_flag = "version")]
     Version,
 }
