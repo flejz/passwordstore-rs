@@ -186,6 +186,41 @@ Alias: `rename`.
 
 Run any git command inside the password store (`git -C ~/.password-store <args>`).
 
+### `pass otp`
+
+One-time passwords (TOTP and HOTP), built in. It is compatible with the [pass-otp](https://github.com/tadfisher/pass-otp) extension (v1.2.0), so you don't need `oathtool` or the extension itself. The token is stored as an `otpauth://` key URI line in the password file.
+
+```bash
+# Insert a key URI (prompts, or reads one line from stdin: e.g. from a QR code)
+pass otp insert totp/github
+zbarimg -q --raw qr.png | pass otp insert          # name from label: Issuer/account
+
+# Insert from a bare secret (SHA1, 30 s, 6 digits)
+pass otp insert --secret --issuer GitHub --account me@example.com
+
+# Add a key URI to an existing password file (other lines are kept)
+pass otp append web/github
+
+# Generate a code (`pass otp code <name>` works too)
+pass otp totp/github
+pass otp --clip totp/github
+
+# Show the stored key URI, copy it, or show it as a QR code
+pass otp uri totp/github
+pass otp uri --qrcode totp/github
+
+# Check a URI
+pass otp validate 'otpauth://totp/Example:me?secret=JBSWY3DPEHPK3PXP'
+```
+
+- `insert [--force] [--echo] [--secret --issuer I --account A] [--path DIR | <name>]` (alias `add`). With no `<name>`, the entry is named `issuer/account` from the URI label, under `--path` if given.
+- `append [--force] [--echo] [--secret --issuer I --account A] <name>` replaces an existing key URI or appends a new one.
+- `code [--clip] [--quiet] <name>` is the default command. For HOTP it increments the stored counter and commits the change. `--quiet` hides that commit's git output.
+- `uri [--clip | --qrcode] <name>`, `validate <uri>`, `version`.
+- The key URI line may also carry an `otp:` or `otpauth:` key prefix (PassFF style).
+- Supported: `totp` and `hotp`, with `algorithm` SHA1/SHA256/SHA512, `digits`, `period` and `counter`.
+- When stdin is not a terminal, the input is read from stdin and confirmations are answered yes, as in pass.
+
 ---
 
 ## Shell completion
@@ -250,7 +285,7 @@ Supported PassFF operations:
 | Auto-fill username & password | ✅ |
 | Insert / generate passwords | ✅ |
 | URL metadata search (`pass grep`) | ✅ |
-| One-time passwords (`pass otp`) | ❌ requires the `pass-otp` extension |
+| One-time passwords (`pass otp`) | ✅ |
 
 To use: install passff-host normally, pointing it at the `pass` binary from this project.
 
@@ -264,7 +299,7 @@ In brief:
 - Same `.gpg-id` file format and per-subfolder recipient resolution
 - Same encrypted file format (OpenPGP binary `.gpg`)
 - Same git layout and auto-commit messages
-- All commands implemented except `otp` (requires `pass-otp` extension)
+- All commands implemented, including `otp` (built-in pass-otp)
 - **Not compatible:** `.bash` extension scripts from the original pass
 
 ---
@@ -277,7 +312,7 @@ In brief:
 | Clipboard | `xclip` / `wl-clipboard` / `pbcopy` | Native per-platform via `arboard` |
 | Temp files | `/dev/shm` (RAM) | `$TMPDIR` / `%TEMP%` (disk, less secure) |
 | Extensions | `.bash` scripts | Not yet implemented |
-| Commands | `init ls show insert generate rm mv cp grep find edit git` | All implemented (no `otp`) |
+| Commands | `init ls show insert generate rm mv cp grep find edit git` (+ `otp` extension) | All implemented, `otp` built in |
 
 ---
 

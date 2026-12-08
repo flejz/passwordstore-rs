@@ -20,7 +20,7 @@ pass-rs aims for full behavioral compatibility with [pass](https://www.passwords
 | `cp` | `copy` | ✅ | Re-encrypts when crossing `.gpg-id` boundary |
 | `mv` | `rename` | ✅ | Re-encrypts when crossing `.gpg-id` boundary |
 | `git` | — | ✅ | Pass-through: `git -C $STORE <args>` |
-| `otp` | — | ❌ | Requires the `pass-otp` extension |
+| `otp` | — | ✅ | Built-in [pass-otp](https://github.com/tadfisher/pass-otp) 1.2.0: `code`/`show`, `insert`/`add`, `append`, `uri`, `validate`, `version`; TOTP + HOTP, SHA1/256/512; no `oathtool` needed |
 
 ---
 
@@ -67,6 +67,8 @@ A `.password-store` created with `pass` on Linux or macOS opens unchanged with p
 | Extension system | `.bash` scripts in `.extensions/` | Not implemented |
 | QR code output | `--qrcode` flag | ✅ (`pass show -q`, `pass generate -q`) |
 | GPG commit signing | `pass.signcommits` git config | ✅ |
+| OTP codes | `oathtool` (via the `pass-otp` extension) | Native HMAC in the binary; the secret never goes on a command line |
+| OTP name from a URI label | Any characters | On Windows, a label containing `<>:"\|?*` is refused; give an explicit pass-name |
 
 ---
 
@@ -80,4 +82,4 @@ A `.password-store` created with `pass` on Linux or macOS opens unchanged with p
 | Auto-fill username & password | ✅ |
 | Insert / generate passwords | ✅ |
 | URL metadata search (`pass grep -iE`) | ✅ |
-| One-time passwords (`pass otp`) | ❌ requires `pass-otp` extension |
+| One-time passwords (`pass otp`) | ✅ |
