@@ -3,6 +3,7 @@ mod clipboard;
 mod commands;
 mod config;
 mod gpg;
+mod otp;
 mod qrcode;
 mod store;
 mod tree;
@@ -29,7 +30,7 @@ fn main() -> Result<()> {
     const SUBCOMMANDS: &[&str] = &[
         "init", "ls", "list", "show", "insert", "add", "generate",
         "rm", "delete", "remove", "grep", "git", "find", "search",
-        "edit", "cp", "copy", "mv", "rename", "completion", "help",
+        "edit", "cp", "copy", "mv", "rename", "otp", "completion", "help",
     ];
     let positional: Vec<&str> = raw[1..]
         .iter()
@@ -72,6 +73,8 @@ fn main() -> Result<()> {
         Some(Cmd::Git { args }) => commands::git::run(&store, &args),
 
         Some(Cmd::Find { patterns }) => commands::find::run(&store, &patterns),
+
+        Some(Cmd::Otp(args)) => commands::otp::run(&store, gpg_opts, clip_time, args),
 
         Some(Cmd::Grep { args }) => {
             let gpg = Gpg::find(gpg_opts)?;
@@ -116,7 +119,8 @@ fn main() -> Result<()> {
 
                 // Already handled above; unreachable but needed to exhaust enum
                 Cmd::Ls { .. } | Cmd::Rm { .. } | Cmd::Completion { .. }
-                | Cmd::Git { .. } | Cmd::Grep { .. } | Cmd::Find { .. } => unreachable!(),
+                | Cmd::Git { .. } | Cmd::Grep { .. } | Cmd::Find { .. }
+                | Cmd::Otp(_) => unreachable!(),
             }
         }
     }

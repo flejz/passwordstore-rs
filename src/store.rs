@@ -128,6 +128,12 @@ impl Store {
 
     /// Stage and commit a change to the store's git repo (no-op if not a git repo).
     pub fn git_commit(&self, path: &Path, message: &str) {
+        self.git_commit_with(path, message, false);
+    }
+
+    /// Like `git_commit`; `quiet` silences git's stdout.
+    pub fn git_commit_with(&self, path: &Path, message: &str, quiet: bool) {
+        let out = || if quiet { Stdio::null() } else { Stdio::inherit() };
         // Use PASSWORD_STORE_GIT override or fall back to $STORE/.git
         let effective_git_dir = self.git_dir.clone()
             .unwrap_or_else(|| self.root.join(".git"));
@@ -153,9 +159,9 @@ impl Store {
         if let Some((k, v)) = git_env { add_cmd.env(k, v); }
 
         if path.exists() {
-            let _ = add_cmd.args(["add", "--"]).arg(rel).status();
+            let _ = add_cmd.args(["add", "--"]).arg(rel).stdout(out()).status();
         } else {
-            let _ = add_cmd.args(["rm", "-rf", "--"]).arg(rel).status();
+            let _ = add_cmd.args(["rm", "-rf", "--"]).arg(rel).stdout(out()).status();
         }
 
         // Respect `git config pass.signcommits true`
@@ -173,7 +179,7 @@ impl Store {
         let mut commit_cmd = Command::new("git");
         commit_cmd.args(&commit_args);
         if let Some((k, v)) = git_env { commit_cmd.env(k, v); }
-        let _ = commit_cmd.status();
+        let _ = commit_cmd.stdout(out()).status();
     }
 }
 
