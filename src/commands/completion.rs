@@ -43,7 +43,7 @@ _pass() {
             | sort
     }
 
-    local subcmds="init ls list show insert add generate rm delete remove find search grep edit cp copy mv rename git completion help"
+    local subcmds="init ls list show insert add generate rm delete remove find search grep edit cp copy mv rename git otp completion help"
 
     if [[ $cword -eq 1 ]]; then
         # Offer subcommands AND password names — `pass <tab>` acts like `pass show <tab>`
@@ -97,6 +97,20 @@ _pass() {
         init)
             if [[ "$cur" == -* ]]; then
                 COMPREPLY=($(compgen -W "--path" -- "$cur"))
+            fi
+            ;;
+        otp)
+            if [[ "$cur" == -* ]]; then
+                case "${words[2]}" in
+                    insert|add) COMPREPLY=($(compgen -W "--force --echo --secret --issuer --account --path" -- "$cur")) ;;
+                    append)     COMPREPLY=($(compgen -W "--force --echo --secret --issuer --account" -- "$cur")) ;;
+                    uri)        COMPREPLY=($(compgen -W "--clip --qrcode" -- "$cur")) ;;
+                    *)          COMPREPLY=($(compgen -W "--clip --quiet" -- "$cur")) ;;
+                esac
+            elif [[ $cword -eq 2 ]]; then
+                COMPREPLY=($(compgen -W "code insert add append uri validate version $(__pass_names)" -- "$cur"))
+            else
+                COMPREPLY=($(compgen -W "$(__pass_names)" -- "$cur"))
             fi
             ;;
         completion)
@@ -158,6 +172,7 @@ _pass() {
                 'mv:Move a password'
                 'rename:Move a password'
                 'git:Run git in the store'
+                'otp:Manage one-time passwords'
                 'completion:Generate shell completion script'
                 'help:Print help'
             )
@@ -215,6 +230,26 @@ _pass() {
                         '(-p --path)'{-p,--path}'[Subfolder path]:path:_directories' \
                         '*:GPG key ID:'
                     ;;
+                otp)
+                    if (( CURRENT == 3 )); then
+                        _alternative \
+                            'subcommands:otp command:(code insert add append uri validate version)' \
+                            'passwords:password:($(__pass_names))'
+                    else
+                        local -a flags
+                        case "${words[3]}" in
+                            insert|add) flags=(--force --echo --secret --issuer --account --path) ;;
+                            append)     flags=(--force --echo --secret --issuer --account) ;;
+                            uri)        flags=(--clip --qrcode) ;;
+                            *)          flags=(--clip --quiet) ;;
+                        esac
+                        if [[ $PREFIX == -* ]]; then
+                            compadd -a flags
+                        else
+                            compadd -- $(__pass_names)
+                        fi
+                    fi
+                    ;;
                 completion)
                     _arguments ':shell:(bash zsh fish powershell elvish)'
                     ;;
@@ -263,6 +298,7 @@ complete -c pass -f -n __pass_needs_command -a edit              -d "Edit a pass
 complete -c pass -f -n __pass_needs_command -a "cp copy"         -d "Copy a password"
 complete -c pass -f -n __pass_needs_command -a "mv rename"       -d "Move a password"
 complete -c pass -f -n __pass_needs_command -a git               -d "Run git in the store"
+complete -c pass -f -n __pass_needs_command -a otp               -d "Manage one-time passwords"
 complete -c pass -f -n __pass_needs_command -a completion        -d "Generate shell completion script"
 complete -c pass -f -n __pass_needs_command -a "(__pass_names)"  -d "Show password"
 
@@ -318,6 +354,35 @@ for __subcmd in find search
     complete -c pass -f -n "__pass_using_command $__subcmd" -a "(__pass_names)"
 end
 
+# otp
+function __pass_otp_at
+    set cmd (commandline -opc)
+    test (count $cmd) -eq 2; and test $cmd[2] = otp
+end
+
+function __pass_otp_using
+    set cmd (commandline -opc)
+    test (count $cmd) -gt 2; and test $cmd[2] = otp; and contains -- $cmd[3] $argv
+end
+
+complete -c pass -f -n __pass_otp_at -a code     -d "Generate an OTP code"
+complete -c pass -f -n __pass_otp_at -a "insert add" -d "Insert an OTP key"
+complete -c pass -f -n __pass_otp_at -a append   -d "Append an OTP key to a password"
+complete -c pass -f -n __pass_otp_at -a uri      -d "Show the key URI"
+complete -c pass -f -n __pass_otp_at -a validate -d "Validate a key URI"
+complete -c pass -f -n __pass_otp_at -a version  -d "Show pass-otp version"
+complete -c pass -f -n "__pass_using_command otp" -a "(__pass_names)"
+complete -c pass -f -n "__pass_otp_at; or __pass_otp_using code show" -l clip  -s c -d "Copy code to clipboard"
+complete -c pass -f -n "__pass_otp_at; or __pass_otp_using code show" -l quiet -s q -d "Silence HOTP git output"
+complete -c pass -f -n "__pass_otp_using insert add append" -l force   -s f -d "Overwrite without confirm"
+complete -c pass -f -n "__pass_otp_using insert add append" -l echo    -s e -d "Echo input"
+complete -c pass -f -n "__pass_otp_using insert add append" -l secret  -s s -d "Prompt for a bare secret"
+complete -c pass -f -n "__pass_otp_using insert add append" -l issuer  -s i -r -d "Issuer"
+complete -c pass -f -n "__pass_otp_using insert add append" -l account -s a -r -d "Account"
+complete -c pass -f -n "__pass_otp_using insert add"        -l path    -s p -r -d "Folder for the derived name"
+complete -c pass -f -n "__pass_otp_using uri" -l clip   -s c -d "Copy URI to clipboard"
+complete -c pass -f -n "__pass_otp_using uri" -l qrcode -s q -d "Show URI as QR code"
+
 # completion
 complete -c pass -f -n "__pass_using_command completion" -a "bash zsh fish powershell elvish"
 "#;
@@ -355,7 +420,7 @@ Register-ArgumentCompleter -Native -CommandName pass -ScriptBlock {
     }
 
     $allCmds = 'init','ls','list','show','insert','add','generate','rm','delete','remove',
-               'find','search','grep','edit','cp','copy','mv','rename','git','completion','help'
+               'find','search','grep','edit','cp','copy','mv','rename','git','otp','completion','help'
 
     if ($elements.Count -le 1) {
         # Subcommands + password names — `pass <tab>` also acts as show
@@ -389,6 +454,28 @@ Register-ArgumentCompleter -Native -CommandName pass -ScriptBlock {
         { $_ -in 'ls','list' } {
             Get-PassDirs | Where-Object { $_ -like "$wordToComplete*" } |
                 ForEach-Object { Result $_ $_ }
+        }
+        'otp' {
+            $atSub = $elements.Count -eq 2 -or ($elements.Count -eq 3 -and $wordToComplete -ne '')
+            $sub = if ($elements.Count -gt 2) { $elements[2].Value } else { '' }
+            if ($wordToComplete -like '-*') {
+                $flags = switch ($sub) {
+                    { $_ -in 'insert','add' } { '--force','--echo','--secret','--issuer','--account','--path' }
+                    'append'                  { '--force','--echo','--secret','--issuer','--account' }
+                    'uri'                     { '--clip','--qrcode' }
+                    default                   { '--clip','--quiet' }
+                }
+                $flags | Where-Object { $_ -like "$wordToComplete*" } |
+                    ForEach-Object { Result $_ $_ }
+            } else {
+                if ($atSub) {
+                    'code','insert','add','append','uri','validate','version' |
+                        Where-Object { $_ -like "$wordToComplete*" } |
+                        ForEach-Object { Result $_ $_ }
+                }
+                Get-PassNames | Where-Object { $_ -like "$wordToComplete*" } |
+                    ForEach-Object { Result $_ $_ }
+            }
         }
         'completion' {
             'bash','zsh','fish','powershell','elvish' |
@@ -426,7 +513,7 @@ set edit:completion:arg-completer[pass] = {|@args|
     var n = (count $args)
     if (== $n 2) {
         # Subcommands + password names at position 1
-        put init ls list show insert add generate rm delete remove find search grep edit cp copy mv rename git completion help
+        put init ls list show insert add generate rm delete remove find search grep edit cp copy mv rename git otp completion help
         pass-names
     } elif (>= $n 3) {
         var cmd = $args[1]
@@ -437,6 +524,9 @@ set edit:completion:arg-completer[pass] = {|@args|
             pass-names
         } elif (or (eq $cmd ls) (eq $cmd list)) {
             pass-dirs
+        } elif (eq $cmd otp) {
+            if (== $n 3) { put code insert add append uri validate version }
+            pass-names
         } elif (eq $cmd completion) {
             put bash zsh fish powershell elvish
         }
